@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}任务列表 — 压缩包密码暴力破解{% endblock %}
+
+{% block content %}
+<div class="list-header">
+    <h1>任务列表</h1>
+    {% if jobs %}
+    <span class="count">共 {{ jobs | length }} 个任务</span>
+    {% endif %}
+</div>
+{% if jobs %}
+<table class="jobs-table">
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>文件名</th>
+            <th>格式</th>
+            <th>策略</th>
+            <th>状态</th>
+            <th>进度</th>
+            <th>密码</th>
+            <th>创建时间</th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for job in jobs %}
+        <tr>
+            <td class="col-id">{{ job.id }}</td>
+            <td><a href="{{ url_for('jobs.job_detail', job_id=job.id) }}">{{ job.filename }}</a></td>
+            <td>{{ job.format }}</td>
+            <td>{{ job.strategy }}</td>
+            <td><span class="status status-{{ job.status }}">{{ job.status }}</span></td>
+            <td>
+                <div class="progress">
+                    <div class="progress-bar" style="width: {{ ((job.tried / (job.total or 1)) * 100) | round }}%"></div>
+                </div>
+                <small>{{ job.tried }} / {{ job.total or '?' }}
+                    {% if job.total %}· {{ ((job.tried / (job.total or 1)) * 100) | round }}%{% endif %}
+                </small>
+            </td>
+            <td class="col-password">{{ job.password or '—' }}</td>
+            <td class="col-time">{{ job.created_at.strftime('%Y-%m-%d %H:%M') if job.created_at else '—' }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<div class="card">
+    <p class="muted">暂无任务，<a href="/">前往提交</a>。</p>
+</div>
+{% endif %}
+{% endblock %}

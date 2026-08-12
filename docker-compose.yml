@@ -1,0 +1,20 @@
+# 压缩包密码暴力破解 —— 单容器编排
+# 重构说明（2026-08-12）：
+# 原使用 redis + web + worker 三服务；现已去除 Redis/Celery 依赖，
+# 破解任务在 Flask 进程内以 daemon 线程执行，单容器即可运行。
+# 启动：docker compose up --build
+
+services:
+  # Web 服务：gunicorn 跑 Flask 应用（含破解后台线程）
+  web:
+    build: .
+    # --workers 1：单 sync worker，避免多进程同时写 SQLite
+    # --threads 8：HTTP 请求只做轻活（启线程/读 db），8 线程足够
+    # --timeout 120：避免长轮询请求被默认 30s 超时杀掉
+    # --access-logfile - 将访问日志写到 stdout，便于 docker logs 查看
+    command: gunicorn -b 0.0.0.0:5000 --workers 1 --threads 8 --timeout 120 --access-logfile - app.wsgi:app
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./uploads:/app/uploads  # 上传的压缩包持久化
+      - ./data:/app/data        # sqlite db 持久化

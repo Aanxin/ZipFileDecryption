@@ -1,0 +1,7 @@
+flask==3.0.0
+flask-sqlalchemy==3.1.1
+rarfile==4.1
+py7zr==0.20.8
+gunicorn==21.2.0
+pytest==7.4.4
+pyzipper==0.3.3  # AES 加密 zip 支持：try_password 读取 AES zip + 测试 fixture 创建

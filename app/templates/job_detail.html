@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block title %}任务详情 — {{ job.filename }}{% endblock %}
+
+{% block content %}
+<h1>{{ job.filename }}</h1>
+
+<!-- 基本信息 -->
+<div class="card">
+    <h2 class="card-title">基本信息</h2>
+    <div class="info-grid">
+        <div class="info-item">
+            <span class="info-label">ID</span>
+            <span class="info-value">#{{ job.id }}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">格式</span>
+            <span class="info-value">{{ job.format }}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">策略</span>
+            <span class="info-value">{{ job.strategy }}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">线程数</span>
+            <span class="info-value">{{ job.workers }}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">状态</span>
+            <span class="info-value">
+                <span id="status" class="status status-{{ job.status }}">{{ job.status }}</span>
+            </span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">创建时间</span>
+            <span class="info-value">{{ job.created_at.strftime('%Y-%m-%d %H:%M:%S') if job.created_at else '—' }}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">完成时间</span>
+            <span class="info-value">{{ job.finished_at.strftime('%Y-%m-%d %H:%M:%S') if job.finished_at else '—' }}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">耗时</span>
+            <span class="info-value">
+                {% if job.finished_at and job.created_at %}
+                {% set secs = (job.finished_at - job.created_at).total_seconds() %}
+                {% if secs < 60 %}{{ secs | round(1) }} 秒{% elif secs < 3600 %}{{ (secs / 60) | int }} 分 {{ (secs % 60) | int }} 秒{% else %}{{ (secs / 3600) | int }} 时 {{ ((secs % 3600) / 60) | int }} 分{% endif %}
+                {% else %}—{% endif %}
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- 策略参数 -->
+<div class="card">
+    <h2 class="card-title">策略参数</h2>
+    {% if job.strategy == "brute" %}
+    <div class="info-grid">
+        <div class="info-item">
+            <span class="info-label">字符集</span>
+            <span class="info-value mono">{{ job.params.charset }}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">最小长度</span>
+            <span class="info-value">{{ job.params.min_len }}</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">最大长度</span>
+            <span class="info-value">{{ job.params.max_len }}</span>
+        </div>
+    </div>
+    {% elif job.strategy == "dictionary" %}
+    <div class="info-grid">
+        <div class="info-item">
+            <span class="info-label">字典路径</span>
+            <span class="info-value mono">{{ job.params.dict_path or '—' }}</span>
+        </div>
+    </div>
+    {% elif job.strategy == "mask" %}
+    <div class="info-grid">
+        <div class="info-item">
+            <span class="info-label">掩码</span>
+            <span class="info-value mono">{{ job.params.mask or '—' }}</span>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- 进度 -->
+<div class="card">
+    <h2 class="card-title">进度</h2>
+    <div class="progress-block">
+        <div class="progress">
+            <div id="progress-bar" class="progress-bar" style="width: {{ ((job.tried / (job.total or 1)) * 100) | round }}%"></div>
+        </div>
+        <small>已尝试：<span id="tried">{{ job.tried }}</span> / <span id="total">{{ job.total or '?' }}</span>
+            {% if job.total %}<span class="progress-pct">{{ ((job.tried / (job.total or 1)) * 100) | round }}%</span>{% endif %}
+        </small>
+    </div>
+</div>
+
+<!-- 结果：密码或错误 -->
+<div id="password-block" class="card" {% if not job.password %}hidden{% endif %}>
+    <h2 class="card-title">破解结果</h2>
+    <p>找到密码：<strong id="password-value" class="mono">{{ job.password }}</strong>
+        <button id="copy-btn" type="button" class="btn-success">复制</button>
+    </p>
+</div>
+
+<div id="error-block" class="card" {% if not job.error %}hidden{% endif %}>
+    <h2 class="card-title">错误信息</h2>
+    <p><span id="error-value" class="error">{{ job.error }}</span></p>
+</div>
+
+<!-- 操作按钮 -->
+<div class="btn-group">
+    {% if job.status == "pending" %}
+    <form method="post" action="{{ url_for('jobs.start_job', job_id=job.id) }}">
+        <button type="submit">启动</button>
+    </form>
+    {% endif %}
+    {% if job.status in ("failed", "cancelled", "interrupted") %}
+    <form method="post" action="{{ url_for('jobs.start_job', job_id=job.id) }}">
+        <button type="submit">{{ "继续" if job.status == "interrupted" else "启动" }}</button>
+    </form>
+    {% endif %}
+    {% if job.status == "running" %}
+    <form method="post" action="{{ url_for('jobs.cancel_job', job_id=job.id) }}">
+        <button type="submit" class="btn-danger">取消</button>
+    </form>
+    {% endif %}
+    {% if job.status in ("failed", "cancelled") %}
+    <form method="post" action="{{ url_for('jobs.retry_job', job_id=job.id) }}">
+        <button type="submit" class="btn-secondary">重试</button>
+    </form>
+    {% endif %}
+</div>
+
+<p style="margin-top: 20px;"><a href="{{ url_for('jobs.job_list') }}">返回列表</a></p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+    // 任务 ID 与 API 路径，由模板注入
+    var jobId = {{ job.id }};
+    var apiPath = "/api/jobs/" + jobId;
+    var initialStatus = "{{ job.status }}";
+
+    var statusEl = document.getElementById("status");
+    var progressBar = document.getElementById("progress-bar");
+    var triedEl = document.getElementById("tried");
+    var totalEl = document.getElementById("total");
+    var passwordBlock = document.getElementById("password-block");
+    var passwordValue = document.getElementById("password-value");
+    var copyBtn = document.getElementById("copy-btn");
+    var errorBlock = document.getElementById("error-block");
+    var errorValue = document.getElementById("error-value");
+
+    // 复制按钮：用 Clipboard API 把当前密码写入剪贴板，并显示「已复制」反馈
+    copyBtn.addEventListener("click", function() {
+        var pw = passwordValue.textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(pw).then(function() {
+                var origText = copyBtn.textContent;
+                copyBtn.textContent = "已复制";
+                copyBtn.classList.add("copied");
+                setTimeout(function() {
+                    copyBtn.textContent = origText;
+                    copyBtn.classList.remove("copied");
+                }, 2000);
+            });
+        }
+    });
+
+    var timer = null;
+    function stopPolling() {
+        if (timer !== null) {
+            clearInterval(timer);
+            timer = null;
+        }
+    }
+
+    // 用轮询返回的 JSON 更新 UI
+    function update(data) {
+        var total = data.total || 0;
+        var tried = data.tried || 0;
+        // 进度条宽度百分比
+        var pct = total > 0 ? (tried / total * 100) : 0;
+        progressBar.style.width = pct + "%";
+        triedEl.textContent = tried;
+        totalEl.textContent = total || "?";
+
+        // 状态文本与样式类
+        statusEl.textContent = data.status;
+        statusEl.className = "status status-" + data.status;
+
+        if (data.status === "success") {
+            // 成功：显示密码、隐藏错误、停止轮询
+            if (data.password) {
+                passwordValue.textContent = data.password;
+                passwordBlock.hidden = false;
+            }
+            errorBlock.hidden = true;
+            stopPolling();
+        } else if (data.status === "failed" || data.status === "cancelled") {
+            // 失败或取消：显示错误、停止轮询
+            if (data.error) {
+                errorValue.textContent = data.error;
+                errorBlock.hidden = false;
+            }
+            stopPolling();
+        } else if (data.status === "interrupted") {
+            // 中断：显示原因、停止轮询（等用户点「继续」后页面刷新重置）
+            if (data.error) {
+                errorValue.textContent = data.error;
+                errorBlock.hidden = false;
+            }
+            stopPolling();
+        }
+        // pending / running → 继续轮询
+    }
+
+    // 初始已是终态：不启动轮询；否则每 1000ms 拉一次
+    if (initialStatus === "success"
+            || initialStatus === "failed"
+            || initialStatus === "cancelled"
+            || initialStatus === "interrupted") {
+        return;
+    }
+    timer = setInterval(function() {
+        fetch(apiPath).then(function(resp) {
+            if (!resp.ok) return null;
+            return resp.json();
+        }).then(function(data) {
+            if (data) update(data);
+        }).catch(function() {
+            // 网络错误：忽略，下一轮继续
+        });
+    }, 1000);
+})();
+</script>
+{% endblock %}

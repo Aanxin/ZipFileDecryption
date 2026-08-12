@@ -1,0 +1,334 @@
+/* 全局基础排版与变量 */
+* {
+    box-sizing: border-box;
+}
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Microsoft YaHei", sans-serif;
+    margin: 0;
+    padding: 0;
+    background: #f5f6f8;
+    color: #2c3e50;
+    line-height: 1.5;
+}
+
+/* 顶部导航栏 */
+.site-header {
+    background: #1f2937;
+    color: #fff;
+    padding: 0 24px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+.site-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 56px;
+}
+.site-nav a {
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 14px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    transition: background 0.15s, color 0.15s;
+}
+.site-nav a:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+}
+.site-nav a.brand {
+    font-weight: 600;
+    font-size: 16px;
+    color: #fff;
+    margin-right: 8px;
+}
+
+/* 主区域 */
+.site-main {
+    max-width: 960px;
+    margin: 24px auto;
+    padding: 0 24px;
+}
+h1 {
+    margin-top: 0;
+    color: #1f2937;
+}
+
+/* 表单通用 */
+form p {
+    margin: 12px 0;
+}
+label {
+    display: inline-block;
+    margin-right: 8px;
+}
+input[type="text"],
+input[type="number"],
+input[type="file"],
+select {
+    padding: 6px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-size: 14px;
+    background: #fff;
+    color: #1f2937;
+}
+input[type="text"]:focus,
+input[type="number"]:focus,
+select:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+}
+button {
+    padding: 8px 18px;
+    background: #3b82f6;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+button:hover {
+    background: #2563eb;
+}
+button[type="submit"] {
+    margin-top: 12px;
+}
+fieldset {
+    margin: 12px 0;
+    padding: 12px 16px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #fff;
+}
+fieldset legend {
+    font-weight: 600;
+    color: #1f2937;
+    padding: 0 6px;
+}
+[hidden] {
+    display: none !important;
+}
+
+/* 任务列表表格 */
+.jobs-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+.jobs-table th,
+.jobs-table td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 14px;
+}
+.jobs-table th {
+    background: #f1f5f9;
+    font-weight: 600;
+    color: #475569;
+}
+.jobs-table tr:last-child td {
+    border-bottom: none;
+}
+.jobs-table a {
+    color: #2563eb;
+    text-decoration: none;
+}
+.jobs-table a:hover {
+    text-decoration: underline;
+}
+
+/* 状态徽标 */
+.status {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.status-pending     { background: #e0e7ff; color: #3730a3; }
+.status-running     { background: #fef3c7; color: #92400e; }
+.status-success     { background: #d1fae5; color: #065f46; }
+.status-failed      { background: #fee2e2; color: #991b1b; }
+.status-cancelled   { background: #f1f5f9; color: #475569; }
+.status-interrupted { background: #fef3c7; color: #92400e; }
+
+/* 进度条 */
+.progress-block {
+    margin: 16px 0;
+}
+.progress {
+    width: 100%;
+    height: 16px;
+    background: #e5e7eb;
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 4px;
+}
+.progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #3b82f6, #60a5fa);
+    transition: width 0.3s ease;
+    width: 0;
+}
+small {
+    color: #64748b;
+    font-size: 12px;
+}
+
+/* 密码高亮 */
+#password-block strong {
+    color: #059669;
+    font-size: 1.2em;
+    background: #d1fae5;
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+#copy-btn {
+    margin-left: 8px;
+    padding: 4px 12px;
+    background: #10b981;
+}
+#copy-btn:hover {
+    background: #059669;
+}
+
+/* 错误提示 */
+.error {
+    color: #b91c1c;
+    background: #fee2e2;
+    padding: 8px 12px;
+    border-radius: 4px;
+    display: inline-block;
+}
+
+/* ---------- 卡片/分区 ---------- */
+.card {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+.card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin: 0 0 12px 0;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+/* ---------- 信息网格 ---------- */
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px 16px;
+}
+.info-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.info-label {
+    font-size: 12px;
+    color: #9ca3af;
+    font-weight: 500;
+}
+.info-value {
+    font-size: 14px;
+    color: #1f2937;
+}
+
+/* ---------- 辅助文本 ---------- */
+.mono {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+}
+.muted {
+    color: #9ca3af;
+    font-size: 13px;
+}
+
+/* ---------- 按钮组与变体 ---------- */
+.btn-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.btn-group form {
+    margin: 0;
+}
+.btn-group button {
+    margin-top: 0;
+}
+.btn-danger {
+    background: #ef4444 !important;
+}
+.btn-danger:hover {
+    background: #dc2626 !important;
+}
+.btn-secondary {
+    background: #6b7280 !important;
+}
+.btn-secondary:hover {
+    background: #4b5563 !important;
+}
+.btn-success {
+    background: #10b981 !important;
+}
+.btn-success:hover {
+    background: #059669 !important;
+}
+
+/* ---------- 列表页增强 ---------- */
+.jobs-table tbody tr:hover {
+    background: #f8fafc;
+}
+.jobs-table .col-id {
+    color: #9ca3af;
+    font-size: 12px;
+    width: 40px;
+}
+.jobs-table .col-time {
+    color: #6b7280;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.jobs-table .col-password {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    font-size: 13px;
+}
+.list-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+}
+.list-header .count {
+    color: #6b7280;
+    font-size: 14px;
+}
+
+/* ---------- 进度百分比 ---------- */
+.progress-pct {
+    font-weight: 600;
+    color: #3b82f6;
+    margin-left: 8px;
+}
+
+/* ---------- 复制反馈 ---------- */
+#copy-btn.copied {
+    background: #059669 !important;
+}

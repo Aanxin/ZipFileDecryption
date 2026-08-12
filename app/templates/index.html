@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}提交任务 — 压缩包密码暴力破解{% endblock %}
+
+{% block content %}
+<h1>提交破解任务</h1>
+<!-- 上传表单：multipart 提交至 / -->
+<form method="POST" enctype="multipart/form-data" action="/">
+    <p>
+        <label>压缩包文件：<input type="file" name="file" required></label>
+    </p>
+    <p>
+        <label>破解策略 strategy：
+            <select name="strategy" id="strategy">
+                <option value="brute">暴力枚举</option>
+                <option value="dictionary">字典攻击</option>
+                <option value="mask">掩码攻击</option>
+            </select>
+        </label>
+    </p>
+    <!-- 三个参数组：JS 根据 strategy 切换显示，name 属性保留以便表单提交 -->
+    <fieldset id="brute-fields" class="strategy-fields">
+        <legend>暴力枚举参数</legend>
+        <label>字符集 charset：<input type="text" name="charset" value="{{ default_charset }}"></label><br>
+        <label>最小长度 min_len：<input type="number" name="min_len" value="{{ default_min_len }}" min="1"></label><br>
+        <label>最大长度 max_len：<input type="number" name="max_len" value="{{ default_max_len }}" min="1"></label>
+    </fieldset>
+    <fieldset id="dictionary-fields" class="strategy-fields" hidden>
+        <legend>字典攻击参数</legend>
+        <label>字典路径 dict_path：<input type="text" name="dict_path" placeholder="如 /app/data/dicts/rockyou.txt"></label>
+    </fieldset>
+    <fieldset id="mask-fields" class="strategy-fields" hidden>
+        <legend>掩码攻击参数</legend>
+        <label>掩码 mask：<input type="text" name="mask" placeholder="如 pass?d?d 表示 pass00..pass99"></label>
+    </fieldset>
+    <p>
+        <label>并行线程数 workers：<input type="number" name="workers" value="{{ default_workers }}" min="1"></label>
+    </p>
+    <button type="submit">提交任务</button>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 根据 strategy select 值切换显示对应参数字段组
+(function () {
+    var select = document.getElementById('strategy');
+    var groups = {
+        brute: document.getElementById('brute-fields'),
+        dictionary: document.getElementById('dictionary-fields'),
+        mask: document.getElementById('mask-fields'),
+    };
+    function switchStrategy() {
+        Object.keys(groups).forEach(function (key) {
+            // 用 hidden 属性控制显隐，仍允许隐藏字段随表单提交
+            groups[key].hidden = (key !== select.value);
+        });
+    }
+    select.addEventListener('change', switchStrategy);
+    // 初始化：根据当前 select 值显示对应组
+    switchStrategy();
+})();
+</script>
+{% endblock %}

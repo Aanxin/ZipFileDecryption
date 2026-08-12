@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}设置 — 压缩包密码暴力破解{% endblock %}
+
+{% block content %}
+<h1>设置</h1>
+{% if error %}
+<p class="error">{{ error }}</p>
+{% endif %}
+<form method="POST" action="/settings">
+    <p>
+        <label>默认线程数 default_workers (1-64)：
+            <input type="number" name="default_workers" value="{{ default_workers }}" min="1" max="64">
+        </label>
+    </p>
+    <p>
+        <label>默认字符集 default_charset：
+            <input type="text" name="default_charset" value="{{ default_charset }}">
+        </label>
+    </p>
+    <p>
+        <label>默认最小长度 default_min_len：
+            <input type="number" name="default_min_len" value="{{ default_min_len }}" min="1">
+        </label>
+    </p>
+    <p>
+        <label>默认最大长度 default_max_len：
+            <input type="number" name="default_max_len" value="{{ default_max_len }}" min="1">
+        </label>
+    </p>
+    <p>
+        <label>最大上传大小 max_file_size（字节）：
+            <input type="number" name="max_file_size" value="{{ max_file_size }}" min="1">
+        </label>
+    </p>
+    <p>
+        <label>速率限制 rate_limit（每秒最大尝试数，0=不限速）：
+            <input type="number" name="rate_limit" value="{{ rate_limit }}" min="0">
+        </label>
+    </p>
+    <button type="submit">保存</button>
+</form>
+{% endblock %}
