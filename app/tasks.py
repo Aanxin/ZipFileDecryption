@@ -44,9 +44,13 @@ def _make_generator(job: Job):
 
 
 def _is_cancelled(job_id) -> bool:
-    """检查 db.Job.cancelled 标志。测试可 monkeypatch 替换。"""
+    """检查 db.Job.cancelled 标志。测试可 monkeypatch 替换。
+
+    Job 不存在（已被清理）也视为已取消，让 runner 停止，避免 daemon 线程
+    在 Job 被删除后继续空转。
+    """
     job = db.session.get(Job, int(job_id))
-    return bool(job and job.cancelled)
+    return job is None or bool(job.cancelled)
 
 
 def crack_job(job_id) -> str:

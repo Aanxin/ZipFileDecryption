@@ -17,13 +17,15 @@ from app.routes.jobs import jobs_bp
 
 
 def _create_job(filename="test.zip", strategy="brute", params=None,
-                status="pending", workers=2):
+                status="pending", workers=2, file_path=None):
     """在 db 中直接造一个 Job，返回 Job 实例（已 commit，含 id）。"""
     if params is None:
         params = {"charset": "abc", "min_len": 1, "max_len": 3}
+    if file_path is None:
+        file_path = "/uploads/" + filename
     job = Job(
         filename=filename,
-        file_path="/uploads/" + filename,
+        file_path=file_path,
         format="zip",
         strategy=strategy,
         params=params,
@@ -236,3 +238,166 @@ def test_retry_job_not_found(app, client):
     response = client.post("/jobs/9999/retry")
 
     assert response.status_code == 404
+
+
+# ---------- POST /jobs/clear ----------
+
+
+def test_clear_finished_deletes_terminal_jobs_and_keeps_active(app, client):
+    """clear_finished 删除终态任务，保留 pending/running。"""
+    _register(app)
+    _create_job(filename="pending.zip", status="pending")
+    _create_job(filename="running.zip", status="running")
+    _create_job(filename="success.zip", status="success")
+    _create_job(filename="failed.zip", status="failed")
+    _create_job(filename="cancelled.zip", status="cancelled")
+    _create_job(filename="interrupted.zip", status="interrupted")
+
+    response = client.post("/jobs/clear")
+
+    assert response.status_code == 302
+    assert response.headers["Location"].rstrip("/").endswith("/jobs")
+
+    remaining = {j.filename for j in Job.query.all()}
+    assert remaining == {"pending.zip", "running.zip"}
+
+
+def test_clear_finished_removes_uploaded_files(app, client, tmp_path):
+    """clear_finished 应删除终态任务对应的上传文件。"""
+    _register(app)
+    # 创建真实的上传文件
+    fp = tmp_path / "enc.zip"
+    fp.write_bytes(b"PK\x03\x04")
+    _create_job(filename="enc.zip", status="success", file_path=str(fp))
+
+    assert fp.exists()
+    response = client.post("/jobs/clear")
+    assert response.status_code == 302
+
+    db.session.expunge_all()
+    assert not fp.exists()
+    assert Job.query.count() == 0
+
+
+def test_clear_finished_no_terminal_jobs_is_noop(app, client):
+    """无终态任务时 clear_finished 不报错，302 回列表页。"""
+    _register(app)
+    _create_job(filename="pending.zip", status="pending")
+    _create_job(filename="running.zip", status="running")
+
+    response = client.post("/jobs/clear")
+
+    assert response.status_code == 302
+    assert Job.query.count() == 2
+
+
+def test_get_jobs_list_shows_clear_button_when_finished_exists(app, client):
+    """存在终态任务时，列表页应渲染「清理已完成」按钮。"""
+    _register(app)
+    _create_job(filename="running.zip", status="running")
+    _create_job(filename="success.zip", status="success")
+
+    response = client.get("/jobs")
+
+    assert response.status_code == 200
+    assert "清理已完成" in response.data.decode("utf-8")
+
+
+def test_get_jobs_list_hides_clear_button_when_no_finished(app, client):
+    """无终态任务时，列表页不应渲染「清理已完成」按钮。"""
+    _register(app)
+    _create_job(filename="pending.zip", status="pending")
+    _create_job(filename="running.zip", status="running")
+
+    response = client.get("/jobs")
+
+    assert response.status_code == 200
+    assert "清理已完成" not in response.data.decode("utf-8")
+
+
+# ---------- POST /jobs/clear-all ----------
+
+
+def test_clear_all_deletes_all_jobs(app, client):
+    """clear_all 删除所有 Job 记录（含 running/pending）。"""
+    _register(app)
+    _create_job(filename="pending.zip", status="pending")
+    _create_job(filename="running.zip", status="running")
+    _create_job(filename="success.zip", status="success")
+
+    response = client.post("/jobs/clear-all")
+
+    assert response.status_code == 302
+    assert response.headers["Location"].rstrip("/").endswith("/jobs")
+    assert Job.query.count() == 0
+
+
+def test_clear_all_sets_cancelled_on_running(app, client):
+    """clear_all 对 running 任务置 cancelled=True 后再删除。
+
+    验证方式：先创建 running 任务，执行 clear_all，确认所有 Job 被删除。
+    cancelled=True 的设置是代码层面保证（见 jobs.py clear_all 路由），
+    在 Job 被删除后无法从 DB 直接验证，故只验证最终状态。
+    """
+    _register(app)
+    _create_job(filename="running.zip", status="running")
+    _create_job(filename="pending.zip", status="pending")
+
+    response = client.post("/jobs/clear-all")
+
+    assert response.status_code == 302
+    assert Job.query.count() == 0
+
+
+def test_clear_all_removes_uploaded_files(app, client, tmp_path):
+    """clear_all 删除 uploads/ 目录下所有文件。"""
+    _register(app)
+    # 指向临时上传目录
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    app.config["UPLOAD_FOLDER"] = str(upload_dir)
+    # 创建两个上传文件
+    fp1 = upload_dir / "a.zip"
+    fp2 = upload_dir / "b.zip"
+    fp1.write_bytes(b"PK\x03\x04")
+    fp2.write_bytes(b"PK\x03\x04")
+    _create_job(filename="a.zip", status="success", file_path=str(fp1))
+    _create_job(filename="b.zip", status="pending", file_path=str(fp2))
+
+    assert fp1.exists()
+    assert fp2.exists()
+
+    response = client.post("/jobs/clear-all")
+    assert response.status_code == 302
+
+    # 上传文件应被删除
+    assert not fp1.exists()
+    assert not fp2.exists()
+    # 目录本身保留
+    assert upload_dir.exists()
+    # Job 记录全删
+    assert Job.query.count() == 0
+
+
+def test_clear_all_empty_jobs_is_noop(app, client, tmp_path):
+    """无任务时 clear_all 不报错。"""
+    _register(app)
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    app.config["UPLOAD_FOLDER"] = str(upload_dir)
+
+    response = client.post("/jobs/clear-all")
+
+    assert response.status_code == 302
+    assert Job.query.count() == 0
+
+
+def test_get_jobs_list_renders_clear_all_button(app, client):
+    """列表页应始终渲染「清理所有」按钮（只要有任务）。"""
+    _register(app)
+    _create_job(filename="pending.zip", status="pending")
+
+    response = client.get("/jobs")
+
+    assert response.status_code == 200
+    assert "清理所有" in response.data.decode("utf-8")

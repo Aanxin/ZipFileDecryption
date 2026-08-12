@@ -22,5 +22,5 @@ class Config:
     # 上传文件存储目录
     UPLOAD_FOLDER = os.environ.get("UPLOAD_FOLDER", "uploads")
 
-    # 上传文件大小上限：100MB
-    MAX_FILE_SIZE = 100 * 1024 * 1024
+    # 上传文件大小上限从 Setting 表的 max_file_size 读取（字节），
+    # 不再在此硬编码，否则用户在设置页修改后不生效。

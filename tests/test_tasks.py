@@ -316,3 +316,56 @@ def test_crack_job_resume_preserves_total(app, tmp_path, monkeypatch):
     assert job.password == "ccc"
     # total 应保持不变（不被重新赋值）
     assert job.total == 27
+
+
+# ---------- _is_cancelled ----------
+
+
+def test_is_cancelled_returns_true_when_job_deleted(app):
+    """Job 不存在（已被清理）时 _is_cancelled 应返回 True。
+
+    这支持 clear_all 功能：删除 Job 后 daemon 线程应停止 runner。
+    """
+    from app.tasks import _is_cancelled
+
+    # 不存在的 job_id
+    assert _is_cancelled(99999) is True
+
+
+def test_is_cancelled_returns_false_when_not_cancelled(app):
+    """Job 存在且 cancelled=False 时返回 False。"""
+    from app.tasks import _is_cancelled
+
+    job = Job(
+        filename="t.zip",
+        file_path="/uploads/t.zip",
+        format="zip",
+        strategy="brute",
+        params={"charset": "abc", "min_len": 1, "max_len": 3},
+        workers=2,
+        status="running",
+    )
+    db.session.add(job)
+    db.session.commit()
+
+    assert _is_cancelled(job.id) is False
+
+
+def test_is_cancelled_returns_true_when_cancelled_flag_set(app):
+    """Job 存在且 cancelled=True 时返回 True。"""
+    from app.tasks import _is_cancelled
+
+    job = Job(
+        filename="t.zip",
+        file_path="/uploads/t.zip",
+        format="zip",
+        strategy="brute",
+        params={"charset": "abc", "min_len": 1, "max_len": 3},
+        workers=2,
+        status="running",
+        cancelled=True,
+    )
+    db.session.add(job)
+    db.session.commit()
+
+    assert _is_cancelled(job.id) is True

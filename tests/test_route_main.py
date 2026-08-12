@@ -153,12 +153,18 @@ def test_post_upload_unknown_format_returns_400(app, client, tmp_path):
 
 
 def test_post_upload_oversize_returns_413_and_cleans_file(app, client, tmp_path):
-    """上传文件超过 MAX_FILE_SIZE 应返回 413 且删除已存文件。"""
-    upload_dir = _register(app, tmp_path)
-    # 临时把上限调到很小（如 8 字节），便于构造超限文件
-    app.config["MAX_FILE_SIZE"] = 8
+    """上传文件超过 max_file_size 应返回 413 且删除已存文件。
 
-    # 20 字节内容，超过 8 字节上限
+    max_file_size 从 Setting 表读取（字节），不再读 app.config["MAX_FILE_SIZE"]。
+    """
+    from app.models import set_setting
+
+    upload_dir = _register(app, tmp_path)
+    # 临时把上限设到很小（8 字节），便于构造超限文件
+    with app.app_context():
+        set_setting("max_file_size", "8")
+
+    # 24 字节内容，超过 8 字节上限
     big_data = b"PK\x03\x04" + b"\x00" * 20
     data = {
         "file": (io.BytesIO(big_data), "big.zip"),
@@ -178,6 +184,52 @@ def test_post_upload_oversize_returns_413_and_cleans_file(app, client, tmp_path)
     # 不应创建 Job 记录
     with app.app_context():
         assert Job.query.count() == 0
+
+
+def test_post_upload_max_file_size_change_takes_effect(app, client, tmp_path):
+    """验证设置页修改 max_file_size 后上传校验立即生效。
+
+    场景：默认 100MB 时小文件可上传；改为 1 字节后同样的小文件被拒。
+    这回归了「设置页修改大小不生效」的 bug：原代码读 config["MAX_FILE_SIZE"]
+    硬编码值，不读 Setting 表。
+    """
+    from app.models import set_setting
+
+    _register(app, tmp_path)
+    zip_data = b"PK\x03\x04" + b"\x00" * 20  # 24 字节
+
+    # 默认上限 100MB，24 字节文件应能上传
+    data = {
+        "file": (io.BytesIO(zip_data), "t.zip"),
+        "strategy": "brute",
+        "charset": "abc",
+        "min_len": "1",
+        "max_len": "3",
+    }
+    response = client.post("/", data=data, content_type="multipart/form-data")
+    assert response.status_code == 302  # 上传成功
+
+    # 清理上一轮创建的 Job 和文件，便于下一轮断言
+    with app.app_context():
+        for j in Job.query.all():
+            if os.path.exists(j.file_path):
+                os.remove(j.file_path)
+            db.session.delete(j)
+        db.session.commit()
+
+    # 把上限改为 1 字节，同样的 24 字节文件应被拒（413）
+    # 注意：BytesIO 在第一次 POST 后已关闭，需重新构造
+    with app.app_context():
+        set_setting("max_file_size", "1")
+    data2 = {
+        "file": (io.BytesIO(zip_data), "t.zip"),
+        "strategy": "brute",
+        "charset": "abc",
+        "min_len": "1",
+        "max_len": "3",
+    }
+    response = client.post("/", data=data2, content_type="multipart/form-data")
+    assert response.status_code == 413  # 被拒
 
 
 def test_post_upload_default_workers_from_setting(app, client, tmp_path):

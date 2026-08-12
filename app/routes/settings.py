@@ -30,6 +30,21 @@ def load_settings():
     return {key: get_setting(key, default) for key, default in DEFAULTS.items()}
 
 
+# 1MB = 1024*1024 字节；max_file_size 在 Setting 表中以字节存储，
+# 设置页以 MB 为单位显示与输入，_mb_to_bytes / _bytes_to_mb 负责边界换算。
+_MB = 1024 * 1024
+
+
+def _mb_to_bytes(mb_str: str) -> int:
+    """MB 字符串转字节数。"""
+    return int(mb_str) * _MB
+
+
+def _bytes_to_mb(bytes_str: str) -> str:
+    """字节数字符串转 MB 字符串（整除，向下取整）。"""
+    return str(int(bytes_str) // _MB)
+
+
 def _validate(form):
     """校验表单字段，返回 (ok: bool, error: str|None)。
 
@@ -69,13 +84,13 @@ def _validate(form):
     if min_len > max_len:
         return False, "default_min_len 不能大于 default_max_len"
 
-    # max_file_size：整数 > 0
+    # max_file_size：整数 MB > 0（设置页以 MB 为单位输入）
     try:
         max_file_size = int(form.get("max_file_size", ""))
     except (TypeError, ValueError):
-        return False, "max_file_size 必须是整数"
+        return False, "max_file_size 必须是整数（MB）"
     if max_file_size <= 0:
-        return False, "max_file_size 必须 > 0"
+        return False, "max_file_size 必须 > 0（MB）"
 
     # rate_limit：整数 >= 0（0 表示不限速）
     try:
@@ -90,22 +105,33 @@ def _validate(form):
 
 @settings_bp.route("/settings", methods=["GET"])
 def settings_page():
-    """渲染设置表单，传入当前配置值（缺省用 DEFAULTS）。"""
-    return render_template("settings.html", **load_settings())
+    """渲染设置表单，传入当前配置值（缺省用 DEFAULTS）。
+
+    max_file_size 在 Setting 表中以字节存储，这里转为 MB 供表单显示。
+    """
+    settings = load_settings()
+    settings["max_file_size"] = _bytes_to_mb(settings["max_file_size"])
+    return render_template("settings.html", **settings)
 
 
 @settings_bp.route("/settings", methods=["POST"])
 def update_settings():
-    """校验表单并写入 Setting 表，成功后 302 重定向到 /settings。"""
+    """校验表单并写入 Setting 表，成功后 302 重定向到 /settings。
+
+    max_file_size 以 MB 输入，存储时转为字节。
+    """
     ok, error = _validate(request.form)
     if not ok:
-        # 校验失败：400 + 带错误提示渲染表单（保留用户输入）
+        # 校验失败：400 + 带错误提示渲染表单（保留用户输入的 MB 值）
         ctx = {key: request.form.get(key, default) for key, default in DEFAULTS.items()}
         ctx["error"] = error
         return render_template("settings.html", **ctx), 400
 
-    # 校验通过：逐项写入 Setting 表
+    # 校验通过：逐项写入 Setting 表；max_file_size 从 MB 转字节
     for key in DEFAULTS:
-        set_setting(key, request.form.get(key, ""))
+        if key == "max_file_size":
+            set_setting(key, str(_mb_to_bytes(request.form.get(key, ""))))
+        else:
+            set_setting(key, request.form.get(key, ""))
 
     return redirect(url_for("settings.settings_page"))

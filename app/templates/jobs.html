@@ -6,7 +6,17 @@
 <div class="list-header">
     <h1>任务列表</h1>
     {% if jobs %}
-    <span class="count">共 {{ jobs | length }} 个任务</span>
+    <div class="list-actions">
+        <span class="count">共 {{ jobs | length }} 个任务</span>
+        {% if has_finished %}
+        <form method="post" action="{{ url_for('jobs.clear_finished') }}" onsubmit="return confirm('确定清理所有已完成任务？将删除 success/failed/cancelled/interrupted 任务及其上传文件，保留 pending/running。')">
+            <button type="submit" class="btn-danger">清理已完成</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('jobs.clear_all') }}" onsubmit="return confirm('确定清理所有任务？将删除全部任务记录（含 running/pending）及所有上传文件，此操作不可撤销。')">
+            <button type="submit" class="btn-danger">清理所有</button>
+        </form>
+    </div>
     {% endif %}
 </div>
 {% if jobs %}

@@ -320,6 +320,17 @@ small {
     color: #6b7280;
     font-size: 14px;
 }
+.list-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.list-actions form {
+    margin: 0;
+}
+.list-actions button {
+    margin-top: 0;
+}
 
 /* ---------- 进度百分比 ---------- */
 .progress-pct {

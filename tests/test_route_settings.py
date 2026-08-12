@@ -6,7 +6,7 @@
 
 import pytest
 
-from app.models import get_setting
+from app.models import get_setting, set_setting
 from app.routes.settings import settings_bp
 
 
@@ -33,24 +33,39 @@ def test_get_settings_shows_defaults_when_empty(client):
 
 
 def test_post_settings_valid_redirects_and_persists(client, app):
-    """POST /settings 合法值应返回 302，且 Setting 表对应 key 的 value 更新。"""
+    """POST /settings 合法值应返回 302，且 Setting 表对应 key 的 value 更新。
+
+    max_file_size 以 MB 输入，存储时转为字节（100MB → 104857600 字节）。
+    """
     response = client.post("/settings", data={
         "default_workers": "8",
         "default_charset": "abc012",
         "default_min_len": "1",
         "default_max_len": "6",
-        "max_file_size": "104857600",
+        "max_file_size": "100",  # 100 MB
         "rate_limit": "100",
     })
     assert response.status_code == 302
-    # 校验数据库已更新
+    # 校验数据库已更新（max_file_size 存储为字节）
     with app.app_context():
         assert get_setting("default_workers") == "8"
         assert get_setting("default_charset") == "abc012"
         assert get_setting("default_min_len") == "1"
         assert get_setting("default_max_len") == "6"
-        assert get_setting("max_file_size") == "104857600"
+        assert get_setting("max_file_size") == "104857600"  # 100 * 1024 * 1024
         assert get_setting("rate_limit") == "100"
+
+
+def test_get_settings_displays_max_file_size_in_mb(client, app):
+    """GET /settings 应将 max_file_size 从字节转为 MB 显示。"""
+    with app.app_context():
+        set_setting("max_file_size", "104857600")  # 100MB in bytes
+    response = client.get("/settings")
+    assert response.status_code == 200
+    body = response.data.decode("utf-8")
+    # 表单应显示 100（MB），而非 104857600（字节）
+    assert 'name="max_file_size" value="100"' in body
+    assert "104857600" not in body
 
 
 def test_post_settings_workers_zero_returns_400(client):
@@ -60,7 +75,7 @@ def test_post_settings_workers_zero_returns_400(client):
         "default_charset": "abc",
         "default_min_len": "1",
         "default_max_len": "6",
-        "max_file_size": "104857600",
+        "max_file_size": "100",
         "rate_limit": "0",
     })
     assert response.status_code == 400
@@ -73,7 +88,7 @@ def test_post_settings_workers_over_64_returns_400(client):
         "default_charset": "abc",
         "default_min_len": "1",
         "default_max_len": "6",
-        "max_file_size": "104857600",
+        "max_file_size": "100",
         "rate_limit": "0",
     })
     assert response.status_code == 400
@@ -86,7 +101,7 @@ def test_post_settings_workers_non_integer_returns_400(client):
         "default_charset": "abc",
         "default_min_len": "1",
         "default_max_len": "6",
-        "max_file_size": "104857600",
+        "max_file_size": "100",
         "rate_limit": "0",
     })
     assert response.status_code == 400
@@ -99,7 +114,7 @@ def test_post_settings_min_gt_max_returns_400(client):
         "default_charset": "abc",
         "default_min_len": "5",
         "default_max_len": "3",
-        "max_file_size": "104857600",
+        "max_file_size": "100",
         "rate_limit": "0",
     })
     assert response.status_code == 400
@@ -112,7 +127,7 @@ def test_post_settings_empty_charset_returns_400(client):
         "default_charset": "",
         "default_min_len": "1",
         "default_max_len": "6",
-        "max_file_size": "104857600",
+        "max_file_size": "100",
         "rate_limit": "0",
     })
     assert response.status_code == 400
@@ -128,7 +143,7 @@ def test_post_settings_rate_limit_negative_returns_400(client):
         "default_charset": "abc",
         "default_min_len": "1",
         "default_max_len": "6",
-        "max_file_size": "104857600",
+        "max_file_size": "100",
         "rate_limit": "-1",
     })
     assert response.status_code == 400
@@ -141,7 +156,7 @@ def test_post_settings_rate_limit_non_integer_returns_400(client):
         "default_charset": "abc",
         "default_min_len": "1",
         "default_max_len": "6",
-        "max_file_size": "104857600",
+        "max_file_size": "100",
         "rate_limit": "abc",
     })
     assert response.status_code == 400
@@ -154,7 +169,7 @@ def test_post_settings_rate_limit_zero_allowed(client, app):
         "default_charset": "abc",
         "default_min_len": "1",
         "default_max_len": "6",
-        "max_file_size": "104857600",
+        "max_file_size": "100",
         "rate_limit": "0",
     })
     assert response.status_code == 302

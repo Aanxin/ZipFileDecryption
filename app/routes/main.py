@@ -6,7 +6,7 @@ POST /：multipart 上传 → 保存 → 大小校验 → 格式检测 → 组�
 
 错误处理：
 - 未选文件（file.filename 为空）→ 400
-- 文件大小超 MAX_FILE_SIZE → 413（删除已存文件）
+- 文件大小超 Setting 表 max_file_size → 413（删除已存文件）
 - detect_format 抛 ValueError（无法识别）→ 400（删除已存文件）
 """
 
@@ -51,8 +51,10 @@ def _handle_upload():
     save_path = os.path.join(upload_folder, unique_name)
     file.save(save_path)
 
-    # 文件大小校验：超过 MAX_FILE_SIZE → 413 并删除已存文件
-    max_size = current_app.config["MAX_FILE_SIZE"]
+    # 文件大小校验：从 Setting 表读取 max_file_size（字节），缺省用 DEFAULTS。
+    # 注意：不能读 current_app.config["MAX_FILE_SIZE"]，那是 Config 类的硬编码值，
+    # 用户在设置页修改的值只写入 Setting 表，不更新 config，否则修改不生效。
+    max_size = int(get_setting("max_file_size", DEFAULTS["max_file_size"]))
     if os.path.getsize(save_path) > max_size:
         os.remove(save_path)
         return "文件过大", 413
